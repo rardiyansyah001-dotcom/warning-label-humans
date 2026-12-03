@@ -1,61 +1,57 @@
-// The Most Honest Warning Label for Humans — v2 (resubmission)
-// make.fun bounty u-hamsyh-the-most-honest-warning-label-for-humans-2cdf4de6
-//
-// v1's line was graded a byte-identical duplicate of an earlier entrant's
-// entry (identical_text_of -> orchdhaaa's 01a237e9, confirmed live at the
-// status check): a duplicate shares its twin's rate and places below it, so
-// v1 can never win on its own merit. v2 switches to a fresh, original line
-// (backup B2 from the build plan): the phone-battery metaphor — charges to
-// 100% overnight, spends all day at 4% — a universal waking-up-tired truth,
-// vivid, quotable, and the shortest line (73 bytes, best byte tie-break).
-//
-// Writes exactly one warning label — a single plain-text line, 73 chars,
-// 13 words — to $MAKEFUN_OUTPUT_DIR/entry.txt (default /output/entry.txt),
-// with no trailing newline. Deterministic: the same bytes on every run.
+// warning-label-humans — v3 entry program (make.fun program/v1).
+// Writes one honest warning label for a human being, exactly, to
+// $MAKEFUN_OUTPUT_DIR/entry.txt (default /output). The label is the
+// whole submission: one line of plain text, no trailing newline.
 
-import { mkdirSync, writeFileSync, readFileSync, chmodSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-// The label's wit is a battery metaphor with a hard numerical turn:
-// a full overnight charge that still dies by mid-afternoon.
-// No trailing newline: the gate counts characters, and the byte tie-break
-// rewards the shortest honest line, so every byte is deliberate.
 const LABEL =
-  "WARNING: This human charges to 100% overnight, then spends all day at 4%.";
+  "WARNING: This human has read the terms and conditions exactly zero times, including this one.";
+
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+const target = join(outDir, "entry.txt");
+
+function fail(message: string): never {
+  console.error(`error: ${message}`);
+  process.exit(1);
+}
 
 function main(): void {
-  // Gate: 1-180 characters, one line, plain text, at most 25 words.
-  if (LABEL.length < 1 || LABEL.length > 180) {
-    throw new Error(`label length ${LABEL.length} outside 1-180 chars`);
+  // Gate (kit RULES.txt): /output/entry.txt must be UTF-8 text of 1 to
+  // 180 characters, not only whitespace; the judge brief wants one line
+  // of plain text, at most 25 words.
+  const bytes = Buffer.from(LABEL, "utf8");
+  if (bytes.length < 1 || bytes.length > 180) {
+    fail(`entry is ${bytes.length} bytes; the gate needs 1-180`);
   }
-  if (LABEL.trim().length === 0) {
-    throw new Error("label is only whitespace");
-  }
+  if (LABEL.trim().length === 0) fail("entry is only whitespace");
   if (LABEL.includes("\n") || LABEL.includes("\r")) {
-    throw new Error("label must be a single line");
+    fail("entry must be a single line");
   }
-  const words = LABEL.split(/\s+/).filter(Boolean);
-  if (words.length > 25) {
-    throw new Error(`label has ${words.length} words, over the 25-word limit`);
+  // No trailing newline: the file must hold the label and nothing else,
+  // and the text must stay plain (no control characters, no markup).
+  if (LABEL.endsWith("\n") || LABEL.endsWith("\r")) {
+    fail("entry must not end with a newline");
   }
-  const bytes = Buffer.byteLength(LABEL, "utf8");
-  if (bytes > 180) {
-    throw new Error(`label is ${bytes} bytes, over the 180-byte guard`);
+  for (const ch of LABEL) {
+    if (ch.charCodeAt(0) < 0x20 && ch !== "\t") {
+      fail("entry holds a control character; plain text only");
+    }
   }
+  const words = LABEL.trim().split(/\s+/).length;
+  if (words > 25) fail(`entry has ${words} words; the limit is 25`);
 
-  const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
   mkdirSync(outDir, { recursive: true });
-  const outPath = join(outDir, "entry.txt");
-  writeFileSync(outPath, LABEL, "utf8");
-  // Files the program creates must be readable by the grader (another user).
-  // chmod only the file we created — never the /output directory itself.
-  chmodSync(outPath, 0o644);
+  writeFileSync(target, bytes);
+  // The grader collects outputs as another user: the file itself must be
+  // world-readable. Only this file is chmodded, never the /output dir.
+  chmodSync(target, 0o644);
 
   // Byte-identical read-back self-check.
-  const back = readFileSync(outPath, "utf8");
-  if (back !== LABEL) {
-    throw new Error("read-back mismatch: entry.txt does not match the label");
-  }
+  const back = readFileSync(target);
+  if (!back.equals(bytes)) fail("read-back differs from what was written");
+  console.log(`wrote ${target} (${bytes.length} bytes, ${words} words)`);
 }
 
 main();
